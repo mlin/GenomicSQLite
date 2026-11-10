@@ -120,6 +120,8 @@ The three arguments following the table name tell the indexing procedure how to 
 
 **❗ The table name and expressions are textually pasted into a template SQL script. Take care to prevent SQL injection, if they're in any way determined by external input.**
 
+**❗ GRI should not be used on rid columns with distinct text names that spell the same number (e.g. '1' and '01').**
+
 A last optional integer argument `floor` can be omitted or left at -1. <small>GRI performance may be improved slightly by setting `floor` to a positive integer *F* if the following is true: the lengths of the indexed features are almost all &gt;16<sup>*F*-1</sup>, with only very few outlier lengths &le;16<sup>*F*-1</sup>. For example, human exons are almost all &gt;16nt; one may therefore set `floor=2` as a modest optimization for such data. YMMV</small>
 
 The indexing script will, among other steps, add a few [generated columns](https://sqlite.org/gencol.html) to the original table. So if you later `SELECT * FROM tableName`, you'll get these extra values back (column names starting with `_gri_`). The extra columns are "virtual" so they don't take up space in the table itself, but they do end up populating the stored index.
