@@ -329,7 +329,7 @@ Available assemblies:
       length: 83257441,
       assembly: None,    // Option<String>
       refget_id: None,   // Option<String>
-      meta_json: json::object::Object::new(),  // meta_json
+      meta_json: serde_json::Map::new(),  // meta_json
     };
     let ref_sql = dbconn.put_reference_sequence_sql(&chr17)?;
     dbconn.execute_batch(&ref_sql)?;
@@ -440,7 +440,7 @@ If the `rid` argument is omitted or -1 then it will be assigned automatically up
         length: i64,
         assembly: Option<String>,
         refget_id: Option<String>,
-        meta_json: json::object::Object,
+        meta_json: serde_json::Map<String, serde_json::Value>,
     }
     */
     let refseqs: HashMap<i64, genomicsqlite::RefSeq> = dbconn
@@ -526,7 +526,7 @@ The optional `assembly` argument restricts the retrieved sequences to those with
         length: i64,
         assembly: Option<String>,
         refget_id: Option<String>,
-        meta_json: json::object::Object,
+        meta_json: serde_json::Map<String, serde_json::Value>,
     }
     */
     let refseqs: HashMap<String, genomicsqlite::RefSeq> = dbconn

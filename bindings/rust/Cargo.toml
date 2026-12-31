@@ -22,7 +22,9 @@ default = ["bundle_libgenomicsqlite"]
 bundle_libgenomicsqlite = []
 
 [dependencies]
-json = "^0.12"
+# preserve_order: meta_json text is stored verbatim in the database, so
+# Map keys must serialize in insertion order, not sorted.
+serde_json = { version = "^1", features = ["preserve_order"] }
 tempfile = "^3"
 
 [dependencies.rusqlite]
