@@ -160,6 +160,33 @@ jobs:
             -Dexec.mainClass=net.mlin.genomicsqlite.MavenSmokeTest | tee smoke.out
           grep -q "GenomicSQLite v${{ steps.v.outputs.semver }}" smoke.out
 
+  # The JDBC bindings support Java 8, but the maven job above runs on a
+  # modern JDK, so the floor would otherwise rest on the compiler target
+  # alone. This leg executes the published jar on a Java 8 runtime, on one
+  # runner: the question it answers is the JVM version, not the platform.
+  maven-java8:
+    name: Maven (Java 8) / ubuntu-24.04
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compute the release version
+        id: v
+        run: |
+          v="${{ inputs.version }}"
+          echo "semver=${v#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "8"
+      - name: Run MavenSmokeTest against the mvn-repo
+        working-directory: test/MavenSmokeTest
+        run: |
+          mvn -B -DGENOMICSQLITE_VERSION="${{ steps.v.outputs.semver }}" compile \
+            org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+            -Dexec.mainClass=net.mlin.genomicsqlite.MavenSmokeTest | tee smoke.out
+          grep -q "GenomicSQLite v${{ steps.v.outputs.semver }}" smoke.out
+
   bundle:
     name: Release bundle / ${{ matrix.runs-on }}
     timeout-minutes: 20
