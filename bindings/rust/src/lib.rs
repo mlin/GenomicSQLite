@@ -4,7 +4,6 @@
 //!
 //! Installation & programming guide: [https://mlin.github.io/GenomicSQLite/](https://mlin.github.io/GenomicSQLite/)
 use rusqlite::{params, Connection, LoadExtensionGuard, OpenFlags, Result};
-use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::env;
 #[cfg(feature = "bundle_libgenomicsqlite")]
@@ -72,8 +71,8 @@ fn bundle_libgenomicsqlite() -> Option<(String, TempDir)> {
 }
 
 // Serialize a JSON object to the text form taken by the extension's SQL
-// functions. Serializing serde_json's own Map/Value tree cannot fail.
-fn dump_json(obj: &Map<String, Value>) -> String {
+// functions. Serializing a serde_json::Map cannot fail.
+fn dump_json(obj: &serde_json::Map<String, serde_json::Value>) -> String {
     serde_json::to_string(obj).expect("JSON object serialization is infallible")
 }
 
@@ -119,7 +118,7 @@ static START: Once = Once::new();
 pub fn open<P: AsRef<Path>>(
     path: P,
     flags: OpenFlags,
-    config: &Map<String, Value>,
+    config: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<Connection> {
     // once: load libgenomicsqlite extension
     START.call_once(|| {
@@ -188,7 +187,7 @@ pub struct RefSeq {
     pub length: i64,
     pub assembly: Option<String>,
     pub refget_id: Option<String>,
-    pub meta_json: Map<String, Value>,
+    pub meta_json: serde_json::Map<String, serde_json::Value>,
 }
 
 /// Methods for GenomicSQLite [rusqlite::Connection]s; see [Programming Guide](https://mlin.github.io/GenomicSQLite/guide/)
@@ -203,14 +202,14 @@ pub trait ConnectionMethods {
         &self,
         path: P,
         schema_name: &str,
-        config: &Map<String, Value>,
+        config: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<String>;
 
     /// Generate SQL command to `VACUUM INTO` the database into a new file
     fn genomicsqlite_vacuum_into_sql<P: AsRef<Path>>(
         &self,
         path: P,
-        config: &Map<String, Value>,
+        config: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<String>;
 
     /// Generate SQL script to create Genomic Range Index for a table
@@ -273,7 +272,7 @@ impl ConnectionMethods for Connection {
         &self,
         path: P,
         schema_name: &str,
-        config: &Map<String, Value>,
+        config: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<String> {
         query1str(
             self,
@@ -285,7 +284,7 @@ impl ConnectionMethods for Connection {
     fn genomicsqlite_vacuum_into_sql<P: AsRef<Path>>(
         &self,
         path: P,
-        config: &Map<String, Value>,
+        config: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<String> {
         query1str(
             self,
