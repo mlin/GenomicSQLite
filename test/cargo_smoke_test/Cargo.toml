@@ -8,4 +8,3 @@ edition = "2018"
 # Dummy pin — the release-smoke workflow rewrites it to the version under test.
 genomicsqlite = "=0.0.0"
 rusqlite = "^0.25"
-json = "^0"

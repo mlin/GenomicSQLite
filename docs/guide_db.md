@@ -120,7 +120,7 @@ First complete the [installation instructions](index.md).
     let dbconn: Connection = genomicsqlite::open(
       db_filename,
       OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_READ_WRITE,
-      &json::object::Object::new()  // tuning options
+      &genomicsqlite::Object::new()  // tuning options
     )?;
 
     ```

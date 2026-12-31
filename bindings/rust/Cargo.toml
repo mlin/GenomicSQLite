@@ -22,7 +22,7 @@ default = ["bundle_libgenomicsqlite"]
 bundle_libgenomicsqlite = []
 
 [dependencies]
-json = "^0.12"
+serde_json = { version = "^1", features = ["preserve_order"] }
 tempfile = "^3"
 
 [dependencies.rusqlite]

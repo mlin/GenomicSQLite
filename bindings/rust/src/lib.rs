@@ -3,7 +3,6 @@
 //! Genomics Extension for SQLite
 //!
 //! Installation & programming guide: [https://mlin.github.io/GenomicSQLite/](https://mlin.github.io/GenomicSQLite/)
-use json::object::Object;
 use rusqlite::{params, Connection, LoadExtensionGuard, OpenFlags, Result};
 use std::collections::HashMap;
 use std::env;
@@ -14,6 +13,12 @@ use std::io::prelude::*;
 use std::path::Path;
 use std::sync::Once;
 use tempfile::TempDir;
+
+/// JSON object for tuning options and reference-sequence metadata
+/// (serde_json::Map). Keys serialize in insertion order (serde_json's
+/// preserve_order feature): the meta_json text is stored verbatim in the
+/// database, so its key order is part of the stored data.
+pub type Object = serde_json::Map<String, serde_json::Value>;
 
 /* Helper functions for bundling libgenomicsqlite.{so,dylib} into the compilation unit */
 
@@ -71,6 +76,12 @@ fn bundle_libgenomicsqlite() -> Option<(String, TempDir)> {
     None
 }
 
+// Serialize a JSON object to the text form taken by the extension's SQL
+// functions. Serializing serde_json's own Map/Value tree cannot fail.
+fn dump_json(obj: &Object) -> String {
+    serde_json::to_string(obj).expect("JSON object serialization is infallible")
+}
+
 // helper for simple queries
 fn query1str<P>(conn: &Connection, sql: &str, params: P) -> Result<String>
 where
@@ -106,7 +117,7 @@ static START: Once = Once::new();
 /// let conn = genomicsqlite::open(
 ///     "/tmp/rustdoc_example.genomicsqlite",
 ///     rusqlite::OpenFlags::SQLITE_OPEN_CREATE | rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE,
-///     &json::object::Object::new()
+///     &genomicsqlite::Object::new()
 /// );
 /// println!("GenomicSQLite {}", conn.unwrap().genomicsqlite_version());
 /// ```
@@ -149,7 +160,7 @@ pub fn open<P: AsRef<Path>>(path: P, flags: OpenFlags, config: &Object) -> Resul
 
     // generate config & connection strings
     let memconn = Connection::open_in_memory().unwrap();
-    let config_json_str = config.dump();
+    let config_json_str = dump_json(config);
     let uri: String = query1str(
         &memconn,
         "SELECT genomicsqlite_uri(?,?)",
@@ -268,7 +279,7 @@ impl ConnectionMethods for Connection {
         query1str(
             self,
             "SELECT genomicsqlite_attach_sql(?,?,?)",
-            params![path.as_ref().to_str(), schema_name, config.dump()],
+            params![path.as_ref().to_str(), schema_name, dump_json(config)],
         )
     }
 
@@ -280,7 +291,7 @@ impl ConnectionMethods for Connection {
         query1str(
             self,
             "SELECT genomicsqlite_vacuum_into_sql(?,?)",
-            params![path.as_ref().to_str(), config.dump()],
+            params![path.as_ref().to_str(), dump_json(config)],
         )
     }
 
@@ -344,7 +355,7 @@ impl ConnectionMethods for Connection {
                 refseq.length,
                 refseq.assembly,
                 refseq.refget_id,
-                refseq.meta_json.dump(),
+                dump_json(&refseq.meta_json),
                 refseq.rid,
                 schema
             ],
@@ -380,8 +391,8 @@ impl ConnectionMethods for Connection {
                 length: row.get(2)?,
                 assembly: row.get(3)?,
                 refget_id: row.get(4)?,
-                meta_json: match json::parse(&meta_json_str.as_str()) {
-                    Ok(json::JsonValue::Object(obj)) => Ok(obj),
+                meta_json: match serde_json::from_str::<serde_json::Value>(&meta_json_str) {
+                    Ok(serde_json::Value::Object(obj)) => Ok(obj),
                     _ => Err(rusqlite::Error::ModuleError(
                         "genomicsqlite::get_reference_sequences_by_rid: invalid meta_json"
                             .to_string(),
@@ -446,13 +457,31 @@ mod tests {
     }
 
     #[test]
+    fn json_object_key_order() {
+        // Serialization must preserve insertion order (serde_json's
+        // preserve_order feature): meta_json text is stored verbatim in
+        // the database, so reordering keys would rewrite stored data.
+        let mut obj = super::Object::new();
+        obj.insert("b".to_string(), serde_json::Value::from(1));
+        obj.insert("a".to_string(), serde_json::Value::from(2));
+        assert_eq!(super::dump_json(&obj), "{\"b\":1,\"a\":2}");
+
+        // and the order survives the parse path used for stored meta_json
+        let back = match serde_json::from_str::<serde_json::Value>("{\"b\":1,\"a\":2}") {
+            Ok(serde_json::Value::Object(obj)) => obj,
+            _ => panic!("expected a JSON object"),
+        };
+        assert_eq!(super::dump_json(&back), "{\"b\":1,\"a\":2}");
+    }
+
+    #[test]
     fn smoke_test() {
         let dbfn = format!(
             "/tmp/genomicsqlite_rust_smoke_test.{}.db",
             uuid::Uuid::new_v4()
         );
-        let mut config = json::object::Object::new();
-        config.insert("threads", json::JsonValue::from(3));
+        let mut config = super::Object::new();
+        config.insert("threads".to_string(), serde_json::Value::from(3));
         let mut conn = super::open(
             dbfn,
             OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_READ_WRITE,
@@ -516,7 +545,7 @@ mod tests {
             "/tmp/genomicsqlite_rust_dup_test.{}.db",
             uuid::Uuid::new_v4()
         );
-        let config = json::object::Object::new();
+        let config = super::Object::new();
         let conn = super::open(
             dbfn,
             OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_READ_WRITE,
@@ -574,7 +603,7 @@ mod tests {
             "/tmp/genomicsqlite_rust_refseq_test.{}.db",
             uuid::Uuid::new_v4()
         );
-        let config = json::object::Object::new();
+        let config = super::Object::new();
         let conn = super::open(
             dbfn,
             OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_READ_WRITE,
@@ -590,7 +619,7 @@ mod tests {
             length: 83257441,
             assembly: None,
             refget_id: None,
-            meta_json: json::object::Object::new(),
+            meta_json: super::Object::new(),
         };
         let ref_sql = conn.put_reference_sequence_sql(&chr17).unwrap();
         conn.execute_batch(&ref_sql).unwrap();
@@ -610,7 +639,7 @@ mod tests {
 
     #[test]
     fn web_test() {
-        let config = json::object::Object::new();
+        let config = super::Object::new();
         let conn = super::open(
             "https://github.com/mlin/sqlite_zstd_vfs/releases/download/web-test-db-v1/TxDb.Hsapiens.UCSC.hg38.knownGene.vacuum.genomicsqlite",
             OpenFlags::SQLITE_OPEN_READ_ONLY,
