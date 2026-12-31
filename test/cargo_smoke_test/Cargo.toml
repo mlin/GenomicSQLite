@@ -7,4 +7,6 @@ edition = "2018"
 [dependencies]
 # Dummy pin — the release-smoke workflow rewrites it to the version under test.
 genomicsqlite = "=0.0.0"
-rusqlite = "^0.25"
+# Keep in step with the rusqlite requirement in bindings/rust/Cargo.toml, so
+# the smoke build resolves one rusqlite, at the shared frontier, for both.
+rusqlite = ">=0.25, <0.42"
