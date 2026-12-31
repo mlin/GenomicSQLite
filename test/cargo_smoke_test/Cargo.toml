@@ -10,3 +10,4 @@ genomicsqlite = "=0.0.0"
 # Keep in step with the rusqlite requirement in bindings/rust/Cargo.toml, so
 # the smoke build resolves one rusqlite, at the shared frontier, for both.
 rusqlite = ">=0.25, <0.42"
+serde_json = "^1"

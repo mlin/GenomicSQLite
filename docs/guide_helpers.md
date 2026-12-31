@@ -110,7 +110,7 @@ The [UINT collating sequence](https://www.sqlite.org/uintcseq.html) is also bund
 
 === "Rust"
     ```rust
-    let genomicsqlite_options = genomicsqlite::Object::new();
+    let genomicsqlite_options = serde_json::Map::new();
     // If needed, trigger initial load of Genomics Extension prior to
     // opening other connections
     let nop = genomicsqlite::open(
@@ -216,7 +216,7 @@ The [UINT collating sequence](https://www.sqlite.org/uintcseq.html) is also bund
 
 === "Rust"
     ```rust
-    let genomicsqlite_options = genomicsqlite::Object::new();
+    let genomicsqlite_options = serde_json::Map::new();
     // If needed, trigger initial load of Genomics Extension prior to
     // opening other connections
     let nop = genomicsqlite::open(
