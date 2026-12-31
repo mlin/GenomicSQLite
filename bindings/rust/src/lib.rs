@@ -638,6 +638,54 @@ mod tests {
     }
 
     #[test]
+    fn put_reference_sequence_meta_json_test() {
+        let dbfn = format!(
+            "/tmp/genomicsqlite_rust_meta_json_test.{}.db",
+            uuid::Uuid::new_v4()
+        );
+        let config = super::Object::new();
+        let conn = super::open(
+            dbfn,
+            OpenFlags::SQLITE_OPEN_CREATE | OpenFlags::SQLITE_OPEN_READ_WRITE,
+            &config,
+        )
+        .unwrap();
+
+        // Non-empty meta_json, keys inserted out of alphabetical order:
+        // reading it back must return the same object, key order
+        // included, exercising the parse of the stored meta_json text
+        // (the other refseq tests store only empty metadata).
+        let mut meta_json = super::Object::new();
+        meta_json.insert("species".to_string(), serde_json::Value::from("human"));
+        meta_json.insert(
+            "accession".to_string(),
+            serde_json::Value::from("GCA_000001405.29"),
+        );
+        meta_json.insert("release".to_string(), serde_json::Value::from(110));
+        let chr1 = super::RefSeq {
+            rid: -1,
+            name: "chr1".to_string(),
+            length: 248956422,
+            assembly: None,
+            refget_id: None,
+            meta_json,
+        };
+        let ref_sql = conn.put_reference_sequence_sql(&chr1).unwrap();
+        conn.execute_batch(&ref_sql).unwrap();
+
+        let by_rid = conn.get_reference_sequences_by_rid().unwrap();
+        assert_eq!(by_rid.len(), 1);
+        let stored = by_rid.values().next().unwrap();
+        assert_eq!(stored.name, "chr1");
+        assert_eq!(stored.length, 248956422);
+        assert_eq!(stored.meta_json, chr1.meta_json);
+        assert_eq!(
+            super::dump_json(&stored.meta_json),
+            "{\"species\":\"human\",\"accession\":\"GCA_000001405.29\",\"release\":110}"
+        );
+    }
+
+    #[test]
     fn web_test() {
         let config = super::Object::new();
         let conn = super::open(
